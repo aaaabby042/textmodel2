@@ -1,0 +1,1093 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Year in a Day</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            background: #f5f0e8;
+            color: #403b35;
+            font-family: Georgia, serif;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: normal;
+            margin: 0;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            letter-spacing: 4px;
+            margin-top: 12px;
+        }
+
+        main {
+            max-width: 960px;
+            margin: 35px auto;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border: 8px solid #e6ddce;
+            background: #e6ddce;
+        }
+
+        .information {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        #season {
+            font-size: 26px;
+            font-weight: normal;
+            letter-spacing: 5px;
+            margin: 0;
+        }
+
+        #description {
+            color: #81796e;
+            font-size: 14px;
+        }
+
+        #time {
+            font-size: 26px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 25px;
+        }
+
+        button {
+            border: 1px solid #a59c8d;
+            background: transparent;
+            color: #403b35;
+            padding: 10px 20px;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        button:hover,
+        button.active {
+            background: #403b35;
+            color: #f5f0e8;
+        }
+
+        #timeSlider {
+            width: 100%;
+            margin-top: 25px;
+            accent-color: #886047;
+        }
+
+        #mode {
+            font-size: 12px;
+            color: #81796e;
+        }
+
+        footer {
+            margin-top: 35px;
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: #81796e;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>A Year in a Day</h1>
+        <p class="subtitle">A TREE AWAY FROM HOME</p>
+    </header>
+
+    <main>
+
+        <canvas id="mosaic" width="960" height="660"></canvas>
+
+        <div class="information">
+
+            <div>
+                <h2 id="season"></h2>
+                <p id="description"></p>
+            </div>
+
+            <p id="time"></p>
+
+        </div>
+
+        <div class="controls">
+            <button onclick="testTime(3)">Winter</button>
+            <button onclick="testTime(10)">Spring</button>
+            <button onclick="testTime(16)">Summer</button>
+            <button onclick="testTime(21)">Autumn</button>
+            <button onclick="liveTime()">Live Time</button>
+        </div>
+
+        <input
+            id="timeSlider"
+            type="range"
+            min="0"
+            max="1439"
+            value="0"
+        >
+
+        <p id="mode">Live Time</p>
+
+    </main>
+
+    <footer>
+        Still in space, changing through time.
+    </footer>
+
+    <script>
+
+        // 01 — CANVAS AND GRID
+
+        const canvas = document.getElementById("mosaic");
+        const ctx = canvas.getContext("2d");
+
+        const columns = 32;
+        const rows = 22;
+        const size = 30;
+        const gap = 2;
+
+        let testHour = null;
+
+        const cells = [];
+        const leaves = [];
+        const fallingLeaves = [];
+
+        let previousHour = null;
+        let previousSeason = null;
+        let lastFrame = 0;
+
+
+        // 02 — COLOR PALETTES
+
+        const bark = [
+            "#73503B",
+            "#886047",
+            "#9C7555",
+            "#654735"
+        ];
+
+        const spring = [
+            "#83A66A",
+            "#B5CE82",
+            "#A4C477",
+            "#D8E3AA"
+        ];
+
+        const flowers = [
+            "#E7A7B9",
+            "#F2C8D4",
+            "#F7E0E5",
+            "#D990AA"
+        ];
+
+        const summer = [
+            "#285A40",
+            "#4B814C",
+            "#568C4F",
+            "#86A958",
+            "#A7BD70"
+        ];
+
+        const sunlight = [
+            "#D4CD77",
+            "#F2DF91",
+            "#E6CB65"
+        ];
+
+        const autumn = [
+            "#EAC35C",
+            "#D9A43D",
+            "#CB7D38",
+            "#B75C39",
+            "#A94C36"
+        ];
+
+        const snow = [
+            "#D8E2EC",
+            "#F0F1F4",
+            "#FFFCF5"
+        ];
+
+        const ground = [
+            "#B3A48A",
+            "#C4B59C",
+            "#A59B85",
+            "#D0C2A9"
+        ];
+
+
+        // 03 — SKY COLORS THROUGHOUT THE DAY
+
+        const skyTimes = [
+
+            {
+                hour: 0,
+                colors: [
+                    "#303E59",
+                    "#4D607E",
+                    "#7B8DA6",
+                    "#A6AEC2"
+                ]
+            },
+
+            {
+                hour: 6,
+                colors: [
+                    "#747F9D",
+                    "#A7A6BD",
+                    "#D5B5C0",
+                    "#F0C8AD"
+                ]
+            },
+
+            {
+                hour: 9,
+                colors: [
+                    "#9ABCD2",
+                    "#B4CEDD",
+                    "#D7DCE1",
+                    "#F1D9CE"
+                ]
+            },
+
+            {
+                hour: 15,
+                colors: [
+                    "#5594BE",
+                    "#77B1D1",
+                    "#A1CDE1",
+                    "#D0E3E6"
+                ]
+            },
+
+            {
+                hour: 19,
+                colors: [
+                    "#817C9F",
+                    "#B09AB4",
+                    "#D4A5A6",
+                    "#EBC39F"
+                ]
+            },
+
+            {
+                hour: 24,
+                colors: [
+                    "#303E59",
+                    "#4D607E",
+                    "#7B8DA6",
+                    "#A6AEC2"
+                ]
+            }
+
+        ];
+
+
+        // 04 — FIXED BUILDINGS
+
+        const buildings = [
+
+            { x: 0, w: 3, h: 8, color: "#666B7D" },
+            { x: 3, w: 4, h: 13, color: "#777D8C" },
+            { x: 7, w: 3, h: 10, color: "#A68D82" },
+            { x: 10, w: 4, h: 6, color: "#9A969E" },
+
+            { x: 18, w: 4, h: 7, color: "#A68D82" },
+            { x: 22, w: 3, h: 11, color: "#9B7566" },
+            { x: 25, w: 4, h: 15, color: "#666B7D" },
+            { x: 29, w: 3, h: 9, color: "#9A969E" }
+
+        ];
+
+
+        // 05 — FIXED TREE STRUCTURE
+
+        const tree = [
+
+            "................................",
+            "................................",
+            "..........B.....B.....B.........",
+            ".....B....B....BB....B....B.....",
+            "......B...BB...BB...BB...B......",
+            "......BB...B...BB...B...BB......",
+            "........B..BB..BB..BB..B........",
+            "....BB...B..B..BB..B..B...BB....",
+            "......BB.BB.BB.BB.BB.BB.BB......",
+            "........BBB..BBBBBB..BBB........",
+            "..........BBB.BBBB.BBB..........",
+            "............BBBBBBBB............",
+            ".............BBBBBB.............",
+            "..............BBBB..............",
+            "..............BBBB..............",
+            "..............BBBB..............",
+            "..............BBBB..............",
+            "..............BBBB..............",
+            ".............BBBBBB.............",
+            "............BBBBBBBB............",
+            "................................",
+            "................................"
+
+        ];
+
+        const canopy = [
+
+            "................................",
+            "............LLLLLLLL............",
+            ".........LLLLLLLLLLLLLL.........",
+            "......LLLLLLLLLLLLLLLLLLLL......",
+            ".....LLLLLLLLLLLLLLLLLLLLLL.....",
+            "....LLLLLLLLLLLLLLLLLLLLLLLL....",
+            "...LLLLLLLLLLLLLLLLLLLLLLLLLL...",
+            "...LLLLLLLLLLLLLLLLLLLLLLLLLL...",
+            "....LLLLLLLLLLLLLLLLLLLLLLLL....",
+            ".....LLLLLLLLLLLLLLLLLLLLLL.....",
+            ".......LLLLLLLLLLLLLLLLLL.......",
+            ".........LLLLLLLLLLLLLL.........",
+            "...........LLL....LLL..........."
+
+        ];
+
+
+        // 06 — HELPER FUNCTIONS
+
+        function randomNumber(i) {
+
+            return ((i * 7919 + 104729) % 1009) / 1009;
+
+        }
+
+        function pick(colors, i) {
+
+            return colors[
+                Math.floor(randomNumber(i) * colors.length)
+            ];
+
+        }
+
+        function clamp(value) {
+
+            return Math.max(0, Math.min(1, value));
+
+        }
+
+        function mixColor(a, b, amount) {
+
+            const colorA = parseInt(a.slice(1), 16);
+            const colorB = parseInt(b.slice(1), 16);
+
+            const r = Math.round(
+                (colorA >> 16) +
+                ((colorB >> 16) - (colorA >> 16)) * amount
+            );
+
+            const g = Math.round(
+                ((colorA >> 8) & 255) +
+                (((colorB >> 8) & 255) -
+                ((colorA >> 8) & 255)) * amount
+            );
+
+            const blue = Math.round(
+                (colorA & 255) +
+                ((colorB & 255) -
+                (colorA & 255)) * amount
+            );
+
+            return `rgb(${r}, ${g}, ${blue})`;
+
+        }
+
+
+        // 07 — GENERATE FIXED MOSAIC CELLS
+
+        for (let y = 0; y < rows; y++) {
+
+            for (let x = 0; x < columns; x++) {
+
+                const i = y * columns + x;
+
+                const branch =
+                    tree[y]?.[x] === "B";
+
+                const leaf =
+                    canopy[y]?.[x] === "L" && !branch;
+
+                const building = buildings.find(function(b) {
+
+                    return x >= b.x &&
+                           x < b.x + b.w &&
+                           y >= 20 - b.h &&
+                           y < 20;
+
+                });
+
+                const cell = {
+
+                    x: x,
+                    y: y,
+                    index: i,
+                    random: randomNumber(i),
+                    branch: branch,
+                    leaf: leaf,
+                    building: building
+
+                };
+
+                cells.push(cell);
+
+                if (leaf) {
+                    leaves.push(cell);
+                }
+
+            }
+
+        }
+
+
+        // 08 — READ REAL TIME
+
+        function getHour() {
+
+            if (testHour !== null) {
+                return testHour;
+            }
+
+            const now = new Date();
+
+            return now.getHours()
+                + now.getMinutes() / 60
+                + now.getSeconds() / 3600
+                + now.getMilliseconds() / 3600000;
+
+        }
+
+        function getSeason(hour) {
+
+            if (hour < 7) return "winter";
+            if (hour < 13) return "spring";
+            if (hour < 19) return "summer";
+
+            return "autumn";
+
+        }
+
+
+        // 09 — GRADUALLY CHANGE THE SKY
+
+        function getSkyColor(hour, y) {
+
+            const layer = Math.min(3, Math.floor(y / 5));
+
+            for (let i = 0; i < skyTimes.length - 1; i++) {
+
+                const a = skyTimes[i];
+                const b = skyTimes[i + 1];
+
+                if (hour >= a.hour && hour < b.hour) {
+
+                    const progress =
+                        (hour - a.hour) / (b.hour - a.hour);
+
+                    return mixColor(
+                        a.colors[layer],
+                        b.colors[layer],
+                        progress
+                    );
+
+                }
+
+            }
+
+            return skyTimes[0].colors[layer];
+
+        }
+
+
+        // 10 — FIXED CITY LANDSCAPE
+
+        function getBackground(cell, hour) {
+
+            const { x, y, index, building } = cell;
+
+            if (y >= 20) {
+                return pick(ground, index);
+            }
+
+            // Building spire
+
+            if (x === 26 && y >= 1 && y < 5) {
+                return "#777D8C";
+            }
+
+            // Buildings and windows
+
+            if (building) {
+
+                if (
+                    y > 20 - building.h &&
+                    y % 2 === 0 &&
+                    (x - building.x) % 2 === 1
+                ) {
+
+                    return pick([
+                        "#E8C88D",
+                        "#D9B67E",
+                        "#F0DDB1"
+                    ], index);
+
+                }
+
+                return building.color;
+
+            }
+
+            return getSkyColor(hour, y);
+
+        }
+
+
+        // 11 — SPRING: BLOOMING FLOWERS
+
+        function springColor(cell, hour) {
+
+            const progress = clamp((hour - 7) / 6);
+
+            // New leaves gradually appear
+
+            const growth = clamp(progress * 3);
+
+            if (cell.random > growth) {
+                return getBackground(cell, hour);
+            }
+
+            // Pink flowers gradually bloom
+
+            if (
+                randomNumber(cell.index + 200) > 0.45 &&
+                cell.random < progress
+            ) {
+
+                return pick(flowers, cell.index);
+
+            }
+
+            return pick(spring, cell.index);
+
+        }
+
+
+        // 12 — SUMMER: MOVING SUNLIGHT
+
+        function summerColor(cell, seconds, hour) {
+
+            const progress = clamp((hour - 13) / 1);
+
+            const color = pick(summer, cell.index);
+
+            // Flowers gradually become green leaves
+
+            if (cell.random > progress) {
+
+                return springColor(cell, 12.99);
+
+            }
+
+            // Moving diagonal sunlight
+
+            const lightPosition =
+                (seconds * 2.5) % 50 - 10;
+
+            const distance = Math.abs(
+                cell.x + cell.y * 0.45 - lightPosition
+            );
+
+            if (distance < 4) {
+
+                const strength =
+                    (1 - distance / 4) * 0.9;
+
+                return mixColor(
+                    color,
+                    pick(sunlight, cell.index),
+                    strength
+                );
+
+            }
+
+            return color;
+
+        }
+
+
+        // 13 — AUTUMN: COLOR AND FALLING LEAVES
+
+        function autumnColor(cell, hour) {
+
+            const progress = clamp((hour - 19) / 5);
+
+            const colorProgress =
+                clamp(progress * 3);
+
+            const fallProgress =
+                clamp((progress - 0.2) / 0.8);
+
+            if (cell.random < fallProgress) {
+
+                return getBackground(cell, hour);
+
+            }
+
+            if (cell.random < colorProgress) {
+
+                return pick(autumn, cell.index);
+
+            }
+
+            return pick(summer, cell.index);
+
+        }
+
+        function addFallingLeaf(cell) {
+
+            fallingLeaves.push({
+
+                x: cell.x * size,
+                y: cell.y * size,
+
+                startX: cell.x * size,
+                startY: cell.y * size,
+
+                age: 0,
+
+                color: pick(autumn, cell.index),
+
+                rotation: 0
+
+            });
+
+        }
+
+        function updateFallingLeaves(delta) {
+
+            for (let i = fallingLeaves.length - 1; i >= 0; i--) {
+
+                const leaf = fallingLeaves[i];
+
+                leaf.age += delta;
+
+                leaf.y += delta * 90;
+
+                leaf.x = leaf.startX +
+                    Math.sin(leaf.age * 2.5) * 30;
+
+                leaf.rotation += delta * 0.9;
+
+                ctx.save();
+
+                ctx.translate(
+                    leaf.x + size / 2,
+                    leaf.y + size / 2
+                );
+
+                ctx.rotate(leaf.rotation);
+
+                ctx.globalAlpha = clamp(
+                    (canvas.height - leaf.y) / 90
+                );
+
+                ctx.fillStyle = leaf.color;
+
+                ctx.fillRect(
+                    -size / 2,
+                    -size / 2,
+                    size - gap,
+                    size - gap
+                );
+
+                ctx.restore();
+
+                if (leaf.y > canvas.height) {
+
+                    fallingLeaves.splice(i, 1);
+
+                }
+
+            }
+
+        }
+
+
+        // 14 — WINTER: SNOW COVERAGE
+
+        function drawSnow(cell, hour) {
+
+            // Snow gradually accumulates during winter
+
+            const progress = clamp(hour / 5);
+
+            if (cell.random > progress) return;
+
+            const roof =
+                cell.building &&
+                cell.y === 20 - cell.building.h;
+
+            const branchBelow =
+                tree[cell.y + 1]?.[cell.x] === "B";
+
+            const branchSnow =
+                !cell.branch &&
+                branchBelow &&
+                cell.y < 13;
+
+            if (cell.y >= 20 || roof || branchSnow) {
+
+                drawTile(
+                    cell.x,
+                    cell.y,
+                    pick(snow, cell.index)
+                );
+
+            }
+
+        }
+
+        function drawSnowflakes(seconds) {
+
+            for (let i = 0; i < 24; i++) {
+
+                const x =
+                    (i * 137) % canvas.width +
+                    Math.sin(seconds + i) * 15;
+
+                const y =
+                    (seconds * (22 + i % 5) + i * 73)
+                    % (canvas.height + 30) - 15;
+
+                ctx.fillStyle = pick(snow, i);
+
+                ctx.fillRect(
+                    x,
+                    y,
+                    6 + i % 4,
+                    6 + i % 4
+                );
+
+            }
+
+        }
+
+
+        // 15 — DRAW ONE MOSAIC TILE
+
+        function drawTile(x, y, color) {
+
+            ctx.fillStyle = color;
+
+            ctx.fillRect(
+                x * size + gap / 2,
+                y * size + gap / 2,
+                size - gap,
+                size - gap
+            );
+
+        }
+
+
+        // 16 — MAIN ANIMATION
+
+        function draw(timestamp) {
+
+            const seconds = timestamp / 1000;
+
+            const delta = lastFrame
+                ? Math.min(0.05, (timestamp - lastFrame) / 1000)
+                : 0;
+
+            lastFrame = timestamp;
+
+            const hour = getHour();
+            const season = getSeason(hour);
+
+            if (season !== previousSeason) {
+
+                fallingLeaves.length = 0;
+                previousSeason = season;
+
+            }
+
+            ctx.fillStyle = "#e6ddce";
+
+            ctx.fillRect(
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+            // Draw every tile
+
+            cells.forEach(function(cell) {
+
+                let color = getBackground(cell, hour);
+
+                // Permanent trunk and branches
+
+                if (cell.branch) {
+
+                    color = pick(bark, cell.index);
+
+                }
+
+                // Seasonal leaves
+
+                else if (cell.leaf) {
+
+                    if (season === "spring") {
+
+                        color = springColor(cell, hour);
+
+                    }
+
+                    else if (season === "summer") {
+
+                        color = summerColor(
+                            cell,
+                            seconds,
+                            hour
+                        );
+
+                    }
+
+                    else if (season === "autumn") {
+
+                        color = autumnColor(cell, hour);
+
+                    }
+
+                }
+
+                drawTile(cell.x, cell.y, color);
+
+                // Snow is an additional layer
+
+                if (season === "winter") {
+
+                    drawSnow(cell, hour);
+
+                }
+
+            });
+
+            // Leaves detach when real time reaches
+            // their individual falling threshold
+
+            if (
+                season === "autumn" &&
+                previousHour !== null &&
+                previousHour >= 19 &&
+                hour > previousHour
+            ) {
+
+                const oldProgress =
+                    clamp(((previousHour - 19) / 5 - 0.2) / 0.8);
+
+                const newProgress =
+                    clamp(((hour - 19) / 5 - 0.2) / 0.8);
+
+                leaves.forEach(function(cell) {
+
+                    if (
+                        cell.random >= oldProgress &&
+                        cell.random < newProgress
+                    ) {
+
+                        addFallingLeaf(cell);
+
+                    }
+
+                });
+
+            }
+
+            if (season === "autumn") {
+
+                updateFallingLeaves(delta);
+
+            }
+
+            if (season === "winter") {
+
+                drawSnowflakes(seconds);
+
+            }
+
+            previousHour = hour;
+
+            updateInformation(hour, season);
+
+            requestAnimationFrame(draw);
+
+        }
+
+
+        // 17 — CLICK A LEAF IN AUTUMN
+
+        canvas.addEventListener("click", function(event) {
+
+            const hour = getHour();
+
+            if (getSeason(hour) !== "autumn") return;
+
+            const rect = canvas.getBoundingClientRect();
+
+            const x = Math.floor(
+                (event.clientX - rect.left)
+                / rect.width * columns
+            );
+
+            const y = Math.floor(
+                (event.clientY - rect.top)
+                / rect.height * rows
+            );
+
+            const fallProgress =
+                clamp(((hour - 19) / 5 - 0.2) / 0.8);
+
+            const leaf = leaves.find(function(cell) {
+
+                return cell.x === x &&
+                       cell.y === y &&
+                       cell.random >= fallProgress;
+
+            });
+
+            if (leaf) {
+
+                addFallingLeaf(leaf);
+
+            }
+
+        });
+
+
+        // 18 — DISPLAY TIME AND SEASON
+
+        const descriptions = {
+
+            winter: "Covering — The quietness of snow.",
+            spring: "Blooming — A new beginning.",
+            summer: "Illuminating — A moment of sunlight.",
+            autumn: "Falling — The beauty of letting go."
+
+        };
+
+        function updateInformation(hour, season) {
+
+            const minutes = Math.floor(hour * 60);
+
+            document.getElementById("season").textContent =
+                season.toUpperCase();
+
+            document.getElementById("description").textContent =
+                descriptions[season];
+
+            document.getElementById("time").textContent =
+
+                String(Math.floor(minutes / 60))
+                    .padStart(2, "0")
+
+                + ":" +
+
+                String(minutes % 60)
+                    .padStart(2, "0");
+
+            document.getElementById("timeSlider").value =
+                minutes;
+
+            document.getElementById("mode").textContent =
+                testHour === null ? "Live Time" : "Preview Mode";
+
+        }
+
+
+        // 19 — TESTING CONTROLS
+
+        function testTime(hour) {
+
+            testHour = hour;
+            previousHour = null;
+            fallingLeaves.length = 0;
+
+        }
+
+        function liveTime() {
+
+            testHour = null;
+            previousHour = null;
+            fallingLeaves.length = 0;
+
+        }
+
+        document.getElementById("timeSlider")
+            .addEventListener("input", function() {
+
+                testTime(Number(this.value) / 60);
+
+            });
+
+
+        // 20 — TEST LINKS
+
+        const params = new URLSearchParams(location.search);
+
+        if (params.has("hour")) {
+
+            const hour = Number(params.get("hour"));
+
+            if (hour >= 0 && hour < 24) {
+
+                testTime(hour);
+
+            }
+
+        }
+
+
+        // START THE WEBSITE
+
+        requestAnimationFrame(draw);
+
+    </script>
+
+</body>
+
+</html>
